@@ -1,0 +1,15 @@
+name: Tinnu
+version: '${version}'
+main: dev.siwa.tinnu.tinnu.Tinnu
+api-version: '1.21'
+
+commands:
+  tinnu:
+    description: Affiche des informations sur Tinnu
+    usage: /tinnu infos
+    permission: tinnu.admin
+
+permissions:
+  tinnu.admin:
+    description: Accès à /tinnu
+    default: op

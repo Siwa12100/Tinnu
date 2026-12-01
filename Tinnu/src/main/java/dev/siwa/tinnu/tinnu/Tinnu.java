@@ -1,53 +1,65 @@
 package dev.siwa.tinnu.tinnu;
 
-import dev.siwa.tinnu.tinnu.affichage.Afficheur;
-import dev.siwa.tinnu.tinnu.config.TinnuConfig;
-import dev.siwa.tinnu.tinnu.modele.Horloge.Horloge;
-import dev.siwa.tinnu.tinnu.modele.Horloge.HorlogeFactice;
-import dev.siwa.tinnu.tinnu.modele.cadran.Cadran;
-import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.io.File;
+import dev.siwa.tinnu.tinnu.commands.CommandeTinnu;
+import dev.siwa.tinnu.tinnu.config.ConfigWatcher;
+import dev.siwa.tinnu.tinnu.config.TinnuConfig;
+import dev.siwa.tinnu.tinnu.synchro.SynchroniseurAstre;
 
 public final class Tinnu extends JavaPlugin {
 
     private static Tinnu instance;
-    private FileConfiguration config;
+    private SynchroniseurAstre synchroniseur;
+    private Thread watcherThread;
+    private ConfigWatcher watcher;
 
     @Override
     public void onEnable() {
-        //Afficheur.activerModeDebug();
 
-        Tinnu.instance = this;
-        this.loadConfigFile();
-        TinnuConfig.chargerConfig(this.config);
-        System.out.println(TinnuConfig.afficherConfig());
+        instance = this;
 
-        if (TinnuConfig.isTinnuActif()) {
-            Cadran cadran = new Cadran(new Horloge());
-            cadran.ajouterMonde(getServer().getWorld("world"));
-            cadran.lancerSynchronisation();
+        saveDefaultConfig();
+        TinnuConfig config = new TinnuConfig(getConfig());
+
+        if (!config.isActif()) {
+            getLogger().warning("Tinnu est désactivé dans la configuration.");
+            return;
         }
+
+        synchroniseur = new SynchroniseurAstre(this, config);
+        synchroniseur.demarrer();
+
+        watcher = new ConfigWatcher(this, synchroniseur);
+        watcherThread = new Thread(watcher);
+        watcherThread.start();
+
+        var cmd = getCommand("tinnu");
+        if (cmd == null) {
+            getLogger().severe("La commande /tinnu n'a pas été chargée ! Vérifie plugin.yml");
+        } else {
+            cmd.setExecutor(new CommandeTinnu());
+        }
+
+
+        getLogger().info("Tinnu activé.");
     }
 
     @Override
     public void onDisable() {
-        // Plugin shutdown logic
+        if (synchroniseur != null) synchroniseur.arreter();
+        if (watcher != null) watcher.stop();
     }
 
     public static Tinnu getInstance() {
-        return Tinnu.instance;
+        return instance;
     }
 
-    private void loadConfigFile() {
-        File configFile = new File(getDataFolder(), "config.yml");
+    public SynchroniseurAstre getSynchroniseur() {
+        return synchroniseur;
+    }
 
-        if (!configFile.exists()) {
-            saveResource("config.yml", false);
-        }
-
-        config = YamlConfiguration.loadConfiguration(configFile);
+    public void setSynchroniseur(SynchroniseurAstre s) {
+        this.synchroniseur = s;
     }
 }
